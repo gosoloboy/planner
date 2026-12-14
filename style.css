@@ -67,3 +67,72 @@ h1 { margin: 2px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em
   font-size: 12px;
   color: var(--muted);
 }
+
+/* ----- Step 3: sign-in, form and task list ----- */
+[hidden] { display: none !important; }
+
+.card {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.card h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.muted { color: var(--muted); font-size: 14px; margin: 0; }
+.error { color: #B42318; font-size: 13px; margin: 0; }
+
+#signedInView { display: flex; flex-direction: column; gap: 16px; }
+
+.signin { align-items: center; text-align: center; padding: 28px 16px; }
+.signin p { margin: 0; color: var(--muted); font-size: 14px; }
+
+.primary-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 48px; padding: 0 20px;
+  border: 0; border-radius: 14px;
+  background: var(--ink); color: #FFFFFF;
+  font: 600 15px Sora, system-ui, sans-serif;
+  cursor: pointer;
+}
+.ghost-btn {
+  min-height: 44px; padding: 0 14px;
+  border: 1px solid #C9D6E8; border-radius: 12px;
+  background: transparent; color: var(--ink);
+  font: 500 13px Sora, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.form .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.field input, .field select {
+  min-height: 44px; padding: 0 12px;
+  border: 1px solid #C9D6E8; border-radius: 10px;
+  background: #F7FAFD; color: var(--ink);
+  font: 500 15px Sora, system-ui, sans-serif;
+  width: 100%;
+}
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; font-weight: 500; }
+.check input { width: 20px; height: 20px; accent-color: var(--work); }
+
+.tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.task { display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EEF2F7; }
+.task:first-child { border-top: 0; }
+.task .tick {
+  width: 44px; height: 44px; margin-left: -10px; flex: none;
+  border: 0; background: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.task .tick span { width: 22px; height: 22px; border-radius: 999px; border: 2px solid #9FB3CF; display: flex; align-items: center; justify-content: center; }
+.task.done .tick span { background: var(--work); border-color: var(--work); }
+.task .info { flex: 1; min-width: 0; }
+.task .title { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.task.done .title { text-decoration: line-through; color: var(--muted); }
+.task .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.task .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.task .del {
+  width: 44px; height: 44px; margin-right: -10px; flex: none;
+  border: 0; background: none; color: var(--muted); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}

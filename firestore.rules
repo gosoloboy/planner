@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// Planner security rules
+// Only YOUR Google account can read or write, and only inside your own folder.
+// Before publishing: replace YOUR_GMAIL@gmail.com below with the Google account you sign in with.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isMe(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email == 'YOUR_GMAIL@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function validTask() {
+      let t = request.resource.data;
+      return t.title is string && t.title.size() > 0 && t.title.size() <= 200
+        && t.date is string && t.date.size() == 10
+        && t.category in ['work', 'personal', 'health']
+        && t.done is bool;
+    }
+
+    match /users/{userId}/tasks/{taskId} {
+      allow read, delete: if isMe(userId);
+      allow create, update: if isMe(userId) && validTask();
+    }
+
+    // Everything else is locked
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

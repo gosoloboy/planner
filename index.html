@@ -29,18 +29,90 @@
         <div class="date" id="date"></div>
         <h1>Your day</h1>
       </div>
+      <button id="signOutBtn" class="ghost-btn" hidden>Sign out</button>
     </header>
 
-    <section class="dial-wrap" aria-label="Today's dial">
-      <svg id="dial" viewBox="0 0 350 300" role="img" aria-label="Empty dial from 7am to 11pm"></svg>
-      <div class="dial-centre">
-        <div class="kicker">Coming soon</div>
-        <div class="centre-title">No tasks yet</div>
-        <div class="centre-sub">They arrive in step 3</div>
-      </div>
+    <!-- Shown while Firebase starts up -->
+    <section id="loadingView" class="card muted">Loading…</section>
+
+    <!-- Signed out -->
+    <section id="signedOutView" class="card signin" hidden>
+      <p>Sign in to see your tasks on every device.</p>
+      <button id="signInBtn" class="primary-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#FFFFFF" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22zm-5.6-8c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14zM12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9z"/></svg>
+        Sign in with Google
+      </button>
+      <p id="signInError" class="error" hidden></p>
     </section>
 
-    <p class="note">The app skeleton is working. Next up: sign-in and your tasks.</p>
+    <!-- Signed in -->
+    <section id="signedInView" hidden>
+      <div class="dial-wrap" aria-label="Today's dial">
+        <svg id="dial" viewBox="0 0 350 300" role="img" aria-label="Dial of today from 7am to 11pm"></svg>
+        <div class="dial-centre">
+          <div class="kicker">Step 3 test</div>
+          <div class="centre-title" id="countLine">No tasks yet</div>
+          <div class="centre-sub">The dial comes in step 4</div>
+        </div>
+      </div>
+
+      <form id="addForm" class="card form" autocomplete="off">
+        <h2>Add a task</h2>
+        <label class="field">
+          <span>Task</span>
+          <input id="fTitle" required maxlength="200" placeholder="e.g. Team meeting">
+        </label>
+        <div class="row">
+          <label class="field">
+            <span>Date</span>
+            <input id="fDate" type="date" required>
+          </label>
+          <label class="field">
+            <span>Category</span>
+            <select id="fCat">
+              <option value="work">Work</option>
+              <option value="personal">Personal</option>
+              <option value="health">Health</option>
+            </select>
+          </label>
+        </div>
+        <label class="check">
+          <input id="fAnytime" type="checkbox"> Anytime (no set time)
+        </label>
+        <div class="row" id="timeRow">
+          <label class="field">
+            <span>Start</span>
+            <input id="fStart" type="time">
+          </label>
+          <label class="field">
+            <span>End</span>
+            <input id="fEnd" type="time">
+          </label>
+        </div>
+        <div class="row" id="notifyRow">
+          <label class="check">
+            <input id="fNotify" type="checkbox"> Remind me
+          </label>
+          <label class="field">
+            <span>When</span>
+            <select id="fBefore">
+              <option value="0">At start</option>
+              <option value="10" selected>10 min before</option>
+              <option value="30">30 min before</option>
+              <option value="60">1 hour before</option>
+            </select>
+          </label>
+        </div>
+        <button class="primary-btn" type="submit">Add task</button>
+        <p id="formError" class="error" hidden></p>
+      </form>
+
+      <section class="card">
+        <h2>All tasks</h2>
+        <ul id="taskList" class="tasks"></ul>
+        <p id="emptyList" class="muted" hidden>Nothing here yet. Add one above.</p>
+      </section>
+    </section>
 
     <footer class="foot">
       <span id="status">Online</span>
@@ -48,6 +120,6 @@
     </footer>
   </main>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
