@@ -1,7 +1,7 @@
-// Planner — step 5: week strip, month view and missed tasks
-import { watchUser, signIn, signOutUser, watchTasks, addTask, setDone, moveTask, removeTask } from './firebase.js';
+// Planner — step 6: add and edit screen
+import { watchUser, signIn, signOutUser, watchTasks, addTask, updateTask, setDone, moveTask, removeTask } from './firebase.js';
 
-const APP_VERSION = 'v0.5.0'; // keep in step with CACHE_VERSION in sw.js
+const APP_VERSION = 'v0.6.0'; // keep in step with CACHE_VERSION in sw.js
 const $ = (id) => document.getElementById(id);
 
 // ---------- Dates and times ----------
@@ -214,8 +214,6 @@ function drawCentre(timed, anytime) {
 
 // ---------- Lists ----------
 const ICON_TICK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-const ICON_BIN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>';
-const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 function confirmDelete(t) { if (confirm(`Delete "${t.title}"?`)) removeTask(user.uid, t.id); }
 
@@ -227,6 +225,10 @@ function taskRow(t, { pinned = null, past = false } = {}) {
   tick.setAttribute('aria-label', (t.done ? 'Mark not done: ' : 'Mark done: ') + t.title);
   tick.innerHTML = '<span>' + (t.done ? ICON_TICK : '') + '</span>';
   tick.addEventListener('click', () => setDone(user.uid, t.id, !t.done));
+  // The rest of the row opens the editor
+  const open = document.createElement('button');
+  open.className = 'open';
+  open.setAttribute('aria-label', `Edit: ${t.title}`);
   const info = document.createElement('div'); info.className = 'info';
   const title = document.createElement('div'); title.className = 'title'; title.textContent = t.title;
   const meta = document.createElement('div'); meta.className = 'meta';
@@ -234,25 +236,25 @@ function taskRow(t, { pinned = null, past = false } = {}) {
   if (pinned) { const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = pinned === 'early' ? 'before 7am' : 'after 11pm'; meta.appendChild(tag); }
   info.append(title, meta);
   const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = CAT_COLOURS[t.category] || '#9FB3CF';
-  const del = document.createElement('button'); del.className = 'del'; del.setAttribute('aria-label', 'Delete: ' + t.title); del.innerHTML = ICON_BIN;
-  del.addEventListener('click', () => confirmDelete(t));
-  li.append(tick, info, dot, del);
+  open.append(info, dot);
+  open.addEventListener('click', () => openSheet(t));
+  li.append(tick, open);
   return li;
 }
 function anytimeChip(t) {
   const chip = document.createElement('div'); chip.className = 'chip' + (t.done ? ' done' : '');
-  const main = document.createElement('button'); main.className = 'chip-main';
-  main.setAttribute('aria-label', (t.done ? 'Mark not done: ' : 'Mark done: ') + t.title);
+  const tick = document.createElement('button'); tick.className = 'chip-tick';
+  tick.setAttribute('aria-label', (t.done ? 'Mark not done: ' : 'Mark done: ') + t.title);
   const ring = document.createElement('span'); ring.className = 'ring';
-  const text = document.createElement('span'); text.className = 'chip-text'; text.textContent = t.title;
-  main.append(ring, text);
-  main.addEventListener('click', () => setDone(user.uid, t.id, !t.done));
-  const del = document.createElement('button'); del.className = 'chip-del'; del.setAttribute('aria-label', 'Delete: ' + t.title); del.innerHTML = ICON_X;
-  del.addEventListener('click', () => confirmDelete(t));
-  chip.append(main, del);
+  tick.append(ring);
+  tick.addEventListener('click', () => setDone(user.uid, t.id, !t.done));
+  const open = document.createElement('button'); open.className = 'chip-open';
+  open.textContent = t.title;
+  open.setAttribute('aria-label', `Edit: ${t.title}`);
+  open.addEventListener('click', () => openSheet(t));
+  chip.append(tick, open);
   return chip;
 }
-
 // ---------- Missed tasks ----------
 const missedTasks = () => allTasks.filter((t) => t.date < todayISO() && !t.done).sort(byKey);
 
@@ -329,7 +331,11 @@ function renderMonth() {
     const dot = document.createElement('span'); dot.className = 'dot'; dot.style.cssText = `width:10px;height:10px;border-radius:3px;flex:none;background:${CAT_COLOURS[t.category] || '#9FB3CF'}`;
     const tt = document.createElement('span'); tt.className = 't'; tt.textContent = t.title;
     const w = document.createElement('span'); w.className = 'w'; w.textContent = isTimed(t) ? prettyTime(t.start) : 'Anytime';
-    li.append(dot, tt, w);
+    const btn = document.createElement('button');
+    btn.setAttribute('aria-label', `Edit: ${t.title}`);
+    btn.append(dot, tt, w);
+    btn.addEventListener('click', () => openSheet(t));
+    li.append(btn);
     return li;
   }));
   $('pickEmpty').hidden = tasks.length > 0;
@@ -454,39 +460,167 @@ $('signInBtn').addEventListener('click', async () => {
 });
 $('signOutBtn').addEventListener('click', () => signOutUser());
 
-// ---------- Add task (temporary form; the real screen comes in step 6) ----------
-const dialog = $('addDialog');
-function syncFormState() { const a = $('fAnytime').checked; $('timeRow').hidden = a; $('notifyRow').hidden = a; }
-$('fAnytime').addEventListener('change', syncFormState);
+// ---------- Add / edit sheet ----------
+const sheet = $('taskSheet');
+const LENGTHS = ['15', '30', '60', '120'];
+let form = null;     // what the sheet currently shows
+let editing = null;  // the task being edited, or null when adding
 
-$('addBtn').addEventListener('click', () => {
-  $('addForm').reset();
-  const day = view === 'month' ? monthPick : selected;
-  $('fDate').value = day < todayISO() ? todayISO() : day; // new tasks never land in the past by default
+const minutesOf = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+const hhmmOf = (mins) => `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`;
+
+function nextHalfHour() {
+  const n = new Date();
+  const mins = Math.ceil((n.getHours() * 60 + n.getMinutes() + 1) / 30) * 30;
+  return hhmmOf(Math.min(mins, 23 * 60 + 30)); // latest suggestion is 11:30pm
+}
+
+// The end time the form will save
+function formEnd() {
+  if (form.anytime || !form.start) return '';
+  if (form.len === 'custom') return form.end;
+  return hhmmOf(Math.min(minutesOf(form.start) + Number(form.len), 23 * 60 + 59)); // never past midnight
+}
+
+function openSheet(task = null) {
+  editing = task;
+  const today = todayISO();
+  const baseDay = view === 'month' ? monthPick : selected;
+  if (task) {
+    let len = 'custom';
+    if (task.start && task.end) {
+      const diff = String(minutesOf(task.end) - minutesOf(task.start));
+      if (LENGTHS.includes(diff)) len = diff;
+    }
+    form = {
+      title: task.title, date: task.date, anytime: !!task.anytime || !task.start,
+      start: task.start || nextHalfHour(), len, end: task.end || '',
+      category: task.category || 'work', notify: !!task.notify, before: String(task.notifyBefore ?? 10)
+    };
+  } else {
+    const date = baseDay < today ? today : baseDay;
+    form = {
+      title: '', date, anytime: false,
+      start: date === today ? nextHalfHour() : '09:00', len: '60', end: '',
+      category: 'work', notify: false, before: '10'
+    };
+  }
+  $('sheetTitle').textContent = task ? 'Edit task' : 'New task';
+  $('deleteBtn').hidden = !task;
   $('formError').hidden = true;
-  syncFormState();
-  dialog.showModal();
-  $('fTitle').focus();
-});
-$('closeAdd').addEventListener('click', () => dialog.close());
+  $('fTitle').value = form.title;
+  $('fDate').value = form.date;
+  $('fStart').value = form.start;
+  $('fEnd').value = form.end;
+  $('fAnytime').checked = form.anytime;
+  $('fNotify').checked = form.notify;
+  $('fDate').hidden = true;
+  paintSheet();
+  sheet.showModal();
+  if (!task) $('fTitle').focus();
+}
 
-$('addForm').addEventListener('submit', (e) => {
+function setPressed(containerId, attr, value) {
+  for (const b of $(containerId).querySelectorAll('.pick')) b.setAttribute('aria-pressed', String(b.dataset[attr] === value));
+}
+
+function paintSheet() {
+  const today = todayISO(), tomorrow = addDays(today, 1);
+  const dateKey = form.date === today ? 'today' : form.date === tomorrow ? 'tomorrow' : 'pick';
+  setPressed('dateChips', 'date', dateKey);
+  const pickBtn = $('dateChips').querySelector('[data-date="pick"]');
+  pickBtn.textContent = dateKey === 'pick' && form.date ? shortDate(form.date) : 'Pick a date';
+  if (dateKey === 'pick' && !$('fDate').hidden) $('fDate').value = form.date;
+
+  $('timeGroup').hidden = form.anytime;
+  $('remindGroup').hidden = form.anytime;
+  setPressed('lenChips', 'len', form.len);
+  $('endField').hidden = form.len !== 'custom';
+  setPressed('catChips', 'cat', form.category);
+  setPressed('beforeChips', 'before', form.before);
+  $('beforeChips').classList.toggle('off', !form.notify);
+
+  // "2pm – 3pm" summary
+  const end = formEnd();
+  $('timeSummary').textContent = form.start ? (end ? `${prettyTime(form.start)} – ${prettyTime(end)}` : `Starts ${prettyTime(form.start)}`) : '';
+
+  // Overlap warning (never blocks saving)
+  const warn = $('overlapWarn');
+  warn.hidden = true;
+  if (!form.anytime && form.start) {
+    const s = minutesOf(form.start);
+    const e = end ? minutesOf(end) : s + 30;
+    const clashes = tasksOn(form.date).filter((t) => isTimed(t) && (!editing || t.id !== editing.id)).filter((t) => {
+      const ts = minutesOf(t.start), te = t.end ? minutesOf(t.end) : ts + 30;
+      return ts < e && s < te;
+    });
+    if (clashes.length) {
+      const first = clashes[0];
+      warn.textContent = `Overlaps with ${first.title} (${prettyTime(first.start)}${first.end ? '–' + prettyTime(first.end) : ''})` +
+        (clashes.length > 1 ? ` and ${plural(clashes.length - 1, 'other task')}` : '');
+      warn.hidden = false;
+    }
+  }
+}
+
+// Chip taps
+$('dateChips').addEventListener('click', (e) => {
+  const b = e.target.closest('.pick'); if (!b) return;
+  const today = todayISO();
+  if (b.dataset.date === 'today') { form.date = today; $('fDate').hidden = true; }
+  else if (b.dataset.date === 'tomorrow') { form.date = addDays(today, 1); $('fDate').hidden = true; }
+  else {
+    $('fDate').hidden = false;
+    $('fDate').value = form.date;
+    $('fDate').focus();
+    if ($('fDate').showPicker) { try { $('fDate').showPicker(); } catch (_) { /* some browsers need a direct tap */ } }
+  }
+  paintSheet();
+});
+$('fDate').addEventListener('change', () => { if ($('fDate').value) { form.date = $('fDate').value; paintSheet(); } });
+$('lenChips').addEventListener('click', (e) => {
+  const b = e.target.closest('.pick'); if (!b) return;
+  form.len = b.dataset.len;
+  if (form.len === 'custom' && !form.end && form.start) { form.end = hhmmOf(Math.min(minutesOf(form.start) + 60, 23 * 60 + 59)); $('fEnd').value = form.end; }
+  paintSheet();
+});
+$('catChips').addEventListener('click', (e) => { const b = e.target.closest('.pick'); if (b) { form.category = b.dataset.cat; paintSheet(); } });
+$('beforeChips').addEventListener('click', (e) => { const b = e.target.closest('.pick'); if (b) { form.before = b.dataset.before; paintSheet(); } });
+$('fTitle').addEventListener('input', () => { form.title = $('fTitle').value; });
+$('fStart').addEventListener('input', () => { form.start = $('fStart').value; paintSheet(); });
+$('fEnd').addEventListener('input', () => { form.end = $('fEnd').value; paintSheet(); });
+$('fAnytime').addEventListener('change', () => { form.anytime = $('fAnytime').checked; paintSheet(); });
+$('fNotify').addEventListener('change', () => { form.notify = $('fNotify').checked; paintSheet(); });
+
+$('sheetCancel').addEventListener('click', () => sheet.close());
+$('deleteBtn').addEventListener('click', () => {
+  if (editing && confirm(`Delete "${editing.title}"?`)) { removeTask(user.uid, editing.id); sheet.close(); }
+});
+
+$('taskForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  $('formError').hidden = true;
-  const task = {
-    title: $('fTitle').value, date: $('fDate').value, category: $('fCat').value,
-    anytime: $('fAnytime').checked, start: $('fStart').value, end: $('fEnd').value,
-    notify: $('fNotify').checked, notifyBefore: $('fBefore').value
-  };
+  form.title = $('fTitle').value;
+  const end = formEnd();
   let problem = '';
-  if (!task.title.trim()) problem = 'Give the task a name.';
-  else if (!task.date) problem = 'Pick a date.';
-  else if (!task.anytime && !task.start) problem = 'Pick a start time, or tick "Anytime".';
-  else if (!task.anytime && task.end && task.end <= task.start) problem = 'The end time must be after the start time.';
+  if (!form.title.trim()) problem = 'Give the task a name.';
+  else if (!form.date) problem = 'Pick a date.';
+  else if (!form.anytime && !form.start) problem = 'Pick a start time, or switch on "Anytime".';
+  else if (!form.anytime && end && end <= form.start) problem = 'The end time must be after the start time.';
   if (problem) { $('formError').textContent = problem; $('formError').hidden = false; return; }
-  addTask(user.uid, task).catch((err) => alert(`Couldn't save (${err.code || err.message}).`));
-  dialog.close();
+
+  const task = {
+    title: form.title, date: form.date, category: form.category,
+    anytime: form.anytime, start: form.start, end,
+    notify: form.notify, notifyBefore: form.before
+  };
+  const save = editing ? updateTask(user.uid, editing, task) : addTask(user.uid, task);
+  save.catch((err) => alert(`Couldn't save (${err.code || err.message}).`));
+  sheet.close(); // already saved on this device; it syncs in the background
+  // Jump to the day the task landed on, so you can see it
+  if (view === 'day' && form.date !== selected) selectDay(form.date);
 });
+
+$('addBtn').addEventListener('click', () => openSheet());
 
 // ---------- Service worker (install + offline) ----------
 if ('serviceWorker' in navigator) {

@@ -119,59 +119,76 @@
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     </button>
 
-    <dialog id="addDialog" aria-labelledby="addTitle">
-      <form id="addForm" class="form" autocomplete="off">
+    <dialog id="taskSheet" class="sheet" aria-labelledby="sheetTitle">
+      <form id="taskForm" class="form" autocomplete="off" novalidate>
         <div class="sheet-head">
-          <h2 id="addTitle">Add a task</h2>
-          <button type="button" id="closeAdd" class="ghost-btn">Cancel</button>
+          <button type="button" id="sheetCancel" class="ghost-btn">Cancel</button>
+          <h2 id="sheetTitle">New task</h2>
+          <button type="submit" class="save-btn">Save</button>
         </div>
-        <label class="field">
-          <span>Task</span>
-          <input id="fTitle" required maxlength="200" placeholder="e.g. Team meeting">
-        </label>
-        <div class="row">
-          <label class="field">
-            <span>Date</span>
-            <input id="fDate" type="date" required>
-          </label>
-          <label class="field">
-            <span>Category</span>
-            <select id="fCat">
-              <option value="work">Work</option>
-              <option value="personal">Personal</option>
-              <option value="health">Health</option>
-            </select>
-          </label>
+
+        <label class="sr-only" for="fTitle">Task name</label>
+        <input id="fTitle" class="title-input" maxlength="200" placeholder="What do you need to do?" enterkeyhint="done">
+
+        <div class="group">
+          <div class="group-label">Date</div>
+          <div class="chips-row" id="dateChips">
+            <button type="button" class="pick" data-date="today">Today</button>
+            <button type="button" class="pick" data-date="tomorrow">Tomorrow</button>
+            <button type="button" class="pick" data-date="pick">Pick a date</button>
+          </div>
+          <input id="fDate" type="date" class="text-in" aria-label="Date" hidden>
         </div>
-        <label class="check">
-          <input id="fAnytime" type="checkbox"> Anytime (no set time)
-        </label>
-        <div class="row" id="timeRow">
-          <label class="field">
-            <span>Start</span>
-            <input id="fStart" type="time">
-          </label>
-          <label class="field">
-            <span>End</span>
-            <input id="fEnd" type="time">
-          </label>
+
+        <div class="switch-row">
+          <span>Anytime <span class="hint">(no set time)</span></span>
+          <label class="switch"><input id="fAnytime" type="checkbox" aria-label="Anytime, no set time"><span></span></label>
         </div>
-        <div class="row" id="notifyRow">
-          <label class="check">
-            <input id="fNotify" type="checkbox"> Remind me
-          </label>
-          <label class="field">
-            <span>When</span>
-            <select id="fBefore">
-              <option value="0">At start</option>
-              <option value="10" selected>10 min before</option>
-              <option value="30">30 min before</option>
-              <option value="60">1 hour before</option>
-            </select>
-          </label>
+
+        <div class="group" id="timeGroup">
+          <div class="group-label">Time</div>
+          <div class="time-row">
+            <label class="field"><span>Start</span><input id="fStart" type="time" class="text-in"></label>
+            <label class="field" id="endField" hidden><span>End</span><input id="fEnd" type="time" class="text-in"></label>
+          </div>
+          <div class="chips-row" id="lenChips">
+            <button type="button" class="pick" data-len="15">15m</button>
+            <button type="button" class="pick" data-len="30">30m</button>
+            <button type="button" class="pick" data-len="60">1h</button>
+            <button type="button" class="pick" data-len="120">2h</button>
+            <button type="button" class="pick" data-len="custom">Custom</button>
+          </div>
+          <p id="timeSummary" class="hint"></p>
+          <p id="overlapWarn" class="warn" hidden></p>
         </div>
-        <button class="primary-btn" type="submit">Add task</button>
+
+        <div class="group">
+          <div class="group-label">Category</div>
+          <div class="chips-row" id="catChips">
+            <button type="button" class="pick cat" data-cat="work"><span class="sw" style="background:#2F6FEB"></span>Work</button>
+            <button type="button" class="pick cat" data-cat="personal"><span class="sw" style="background:#E0483F"></span>Personal</button>
+            <button type="button" class="pick cat" data-cat="health"><span class="sw" style="background:#0E8F6A"></span>Health</button>
+          </div>
+        </div>
+
+        <div class="group" id="remindGroup">
+          <div class="switch-row">
+            <span class="bell-label">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+              Remind me on Telegram
+            </span>
+            <label class="switch"><input id="fNotify" type="checkbox" aria-label="Remind me on Telegram"><span></span></label>
+          </div>
+          <div class="chips-row" id="beforeChips">
+            <button type="button" class="pick" data-before="0">At start</button>
+            <button type="button" class="pick" data-before="10">10 min</button>
+            <button type="button" class="pick" data-before="30">30 min</button>
+            <button type="button" class="pick" data-before="60">1 hour</button>
+          </div>
+        </div>
+
         <p id="formError" class="error" hidden></p>
+        <button type="button" id="deleteBtn" class="danger-btn" hidden>Delete task</button>
       </form>
     </dialog>
 

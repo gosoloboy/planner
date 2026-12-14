@@ -91,24 +91,48 @@ export function watchTasks(uid, callback) {
   });
 }
 
-export function addTask(uid, task) {
+// Turn form values into the fields we store
+function cleanTask(task) {
+  const anytime = !!task.anytime;
   const clean = {
     title: task.title.trim().slice(0, 200),
-    date: task.date,                       // 'YYYY-MM-DD'
-    start: task.anytime ? null : task.start || null, // 'HH:MM'
-    end: task.anytime ? null : task.end || null,
-    anytime: !!task.anytime,
-    category: task.category,               // 'work' | 'personal' | 'health'
-    done: false,
-    notify: !!task.notify && !task.anytime,
-    notifyBefore: Number(task.notifyBefore) || 0, // minutes
-    notified: false,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp()
+    date: task.date,                                   // 'YYYY-MM-DD'
+    start: anytime ? null : task.start || null,        // 'HH:MM'
+    end: anytime ? null : task.end || null,
+    anytime,
+    category: task.category,                           // 'work' | 'personal' | 'health'
+    notify: !!task.notify && !anytime,
+    notifyBefore: Number(task.notifyBefore) || 0       // minutes
   };
   clean.notifyAt = reminderTime(clean);
+  return clean;
+}
+
+// A reminder whose time has already passed is marked as sent, so Telegram never fires late ones
+function alreadyPassed(notifyAt) {
+  return !!notifyAt && notifyAt.toMillis() <= Date.now();
+}
+
+export function addTask(uid, task) {
+  const clean = cleanTask(task);
   // Not awaited on purpose: the change is saved locally at once and syncs when it can
-  return addDoc(tasksRef(uid), clean);
+  return addDoc(tasksRef(uid), {
+    ...clean,
+    done: false,
+    notified: alreadyPassed(clean.notifyAt),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+}
+
+// Save edits. The reminder is re-armed only if its timing changed,
+// so fixing a typo never re-sends a reminder you already got.
+export function updateTask(uid, old, task) {
+  const clean = cleanTask(task);
+  const timingChanged = ['date', 'start', 'anytime', 'notify', 'notifyBefore'].some((k) => (old[k] ?? null) !== (clean[k] ?? null));
+  const changes = { ...clean, updatedAt: serverTimestamp() };
+  if (timingChanged) changes.notified = alreadyPassed(clean.notifyAt);
+  return updateDoc(doc(db, 'users', uid, 'tasks', old.id), changes);
 }
 
 export function setDone(uid, id, done) {
@@ -118,10 +142,11 @@ export function setDone(uid, id, done) {
 // Move a task to another day. Its time stays the same, and its reminder is re-armed for the new day.
 export function moveTask(uid, task, newDate) {
   const moved = { ...task, date: newDate };
+  const notifyAt = reminderTime(moved);
   return updateDoc(doc(db, 'users', uid, 'tasks', task.id), {
     date: newDate,
-    notified: false,
-    notifyAt: reminderTime(moved),
+    notified: alreadyPassed(notifyAt),
+    notifyAt,
     updatedAt: serverTimestamp()
   });
 }
