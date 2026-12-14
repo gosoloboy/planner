@@ -47,17 +47,43 @@
 
     <!-- Signed in -->
     <section id="signedInView" hidden>
-      <div class="dial-wrap" aria-label="Today's dial">
+      <div class="dial-wrap">
         <svg id="dial" viewBox="0 0 350 300" role="img" aria-label="Dial of today from 7am to 11pm"></svg>
-        <div class="dial-centre">
-          <div class="kicker">Step 3 test</div>
-          <div class="centre-title" id="countLine">No tasks yet</div>
-          <div class="centre-sub">The dial comes in step 4</div>
+        <div class="dial-centre" aria-live="polite">
+          <div class="kicker" id="cKicker"></div>
+          <div class="centre-title" id="cTitle"></div>
+          <div class="centre-sub" id="cSub"></div>
         </div>
       </div>
 
-      <form id="addForm" class="card form" autocomplete="off">
-        <h2>Add a task</h2>
+      <section class="block">
+        <h2 class="label">Scheduled</h2>
+        <ul id="schedList" class="tasks card-list"></ul>
+        <p id="schedEmpty" class="muted pad" hidden>Nothing scheduled today. Tap + to add a task.</p>
+      </section>
+
+      <section class="block">
+        <h2 class="label">Anytime</h2>
+        <div id="anyList" class="chips"></div>
+        <p id="anyEmpty" class="muted pad" hidden>None</p>
+      </section>
+
+      <section class="block" id="upcomingBlock" hidden>
+        <h2 class="label">Coming up</h2>
+        <ul id="upList" class="tasks card-list"></ul>
+      </section>
+    </section>
+
+    <button id="addBtn" class="fab" aria-label="Add task" hidden>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+
+    <dialog id="addDialog" aria-labelledby="addTitle">
+      <form id="addForm" class="form" autocomplete="off">
+        <div class="sheet-head">
+          <h2 id="addTitle">Add a task</h2>
+          <button type="button" id="closeAdd" class="ghost-btn">Cancel</button>
+        </div>
         <label class="field">
           <span>Task</span>
           <input id="fTitle" required maxlength="200" placeholder="e.g. Team meeting">
@@ -106,13 +132,7 @@
         <button class="primary-btn" type="submit">Add task</button>
         <p id="formError" class="error" hidden></p>
       </form>
-
-      <section class="card">
-        <h2>All tasks</h2>
-        <ul id="taskList" class="tasks"></ul>
-        <p id="emptyList" class="muted" hidden>Nothing here yet. Add one above.</p>
-      </section>
-    </section>
+    </dialog>
 
     <footer class="foot">
       <span id="status">Online</span>

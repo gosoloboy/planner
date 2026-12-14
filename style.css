@@ -136,3 +136,54 @@ h1 { margin: 2px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em
   border: 0; background: none; color: var(--muted); cursor: pointer;
   display: flex; align-items: center; justify-content: center;
 }
+
+/* ----- Step 4: Day Dial screen ----- */
+.app { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.dial-centre { width: 36%; }
+.block { display: flex; flex-direction: column; gap: 8px; }
+.label { margin: 0; padding: 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.pad { padding: 4px; }
+
+.card-list { gap: 6px; }
+.card-list .task { background: var(--card); border-radius: 12px; border-top: 0; padding: 0 6px 0 14px; }
+.card-list .task .tick { margin-left: -12px; }
+.task.past:not(.done) { opacity: 0.6; }
+.tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #EAF2FB; color: var(--muted); font-size: 11px; font-weight: 600; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; border: 1px dashed #9FB3CF; border-radius: 999px; background: transparent; }
+.chip.done { border-style: solid; border-color: #C9D6E8; opacity: 0.6; }
+.chip .chip-main {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 4px 0 14px;
+  border: 0; background: none; color: var(--ink); cursor: pointer;
+  font: 500 14px Sora, system-ui, sans-serif;
+}
+.chip .ring { width: 16px; height: 16px; border-radius: 999px; border: 2px solid var(--muted); box-sizing: border-box; flex: none; }
+.chip.done .ring { background: var(--work); border-color: var(--work); }
+.chip.done .chip-text { text-decoration: line-through; }
+.chip .chip-del {
+  width: 36px; min-height: 44px; border: 0; background: none; color: var(--muted); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+.fab {
+  position: fixed;
+  right: max(20px, calc(50% - 220px));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: 56px; height: 56px; border-radius: 999px; border: 0;
+  background: var(--ink); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 6px 16px rgba(11, 37, 69, 0.25);
+}
+
+dialog {
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  border: 0; border-radius: 20px; padding: 20px;
+  background: var(--card); color: var(--ink);
+}
+dialog::backdrop { background: rgba(11, 37, 69, 0.35); }
+.form { display: flex; flex-direction: column; gap: 12px; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; }
+.sheet-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
