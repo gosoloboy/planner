@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap">
 
   <!-- When releasing a new version, change ?v= here, in app.js (firebase import) and in sw.js -->
-  <link rel="stylesheet" href="style.css?v=0.7.0">
+  <link rel="stylesheet" href="style.css?v=0.8.0">
 </head>
 <body>
   <main class="app">
@@ -168,6 +168,42 @@
           <p id="overlapWarn" class="warn" hidden></p>
         </div>
 
+        <div class="group" id="repeatGroup">
+          <div class="group-label">Repeat</div>
+          <div class="chips-row" id="repeatChips">
+            <button type="button" class="pick" data-rep="never">Never</button>
+            <button type="button" class="pick" data-rep="daily">Daily</button>
+            <button type="button" class="pick" data-rep="weekdays">Weekdays</button>
+            <button type="button" class="pick" data-rep="weekly">Weekly</button>
+            <button type="button" class="pick" data-rep="monthly">Monthly</button>
+            <button type="button" class="pick" data-rep="custom">Custom</button>
+          </div>
+          <div class="chips-row" id="monthlyChips" hidden>
+            <button type="button" class="pick" data-mstyle="date" id="mDateBtn"></button>
+            <button type="button" class="pick" data-mstyle="nth" id="mNthBtn"></button>
+          </div>
+          <div class="days-row" id="dayToggles" hidden>
+            <button type="button" class="day" data-dow="1" aria-label="Monday">M</button>
+            <button type="button" class="day" data-dow="2" aria-label="Tuesday">T</button>
+            <button type="button" class="day" data-dow="3" aria-label="Wednesday">W</button>
+            <button type="button" class="day" data-dow="4" aria-label="Thursday">T</button>
+            <button type="button" class="day" data-dow="5" aria-label="Friday">F</button>
+            <button type="button" class="day" data-dow="6" aria-label="Saturday">S</button>
+            <button type="button" class="day" data-dow="0" aria-label="Sunday">S</button>
+          </div>
+          <div id="endsBlock" hidden>
+            <div class="ends-row">
+              <span class="ends-label">Ends</span>
+              <div class="chips-row" id="endChips">
+                <button type="button" class="pick" data-end="never">Never</button>
+                <button type="button" class="pick" data-end="date">On a date</button>
+              </div>
+            </div>
+            <input id="fEndDate" type="date" class="text-in" aria-label="Repeat end date" hidden>
+          </div>
+          <p id="repeatSummary" class="hint"></p>
+        </div>
+
         <div class="group">
           <div class="group-label">Category</div>
           <div class="chips-row" id="catChips">
@@ -198,6 +234,16 @@
       </form>
     </dialog>
 
+    <dialog id="scopeDialog" aria-labelledby="scopeTitle">
+      <div class="form">
+        <h2 id="scopeTitle" class="scope-title">Change a repeating task</h2>
+        <p id="scopeText" class="muted"></p>
+        <button type="button" class="primary-btn" data-scope="one" id="scopeOne">Only this occurrence</button>
+        <button type="button" class="ghost-btn wide" data-scope="future" id="scopeFuture">This and all future occurrences</button>
+        <button type="button" class="link-btn" data-scope="cancel">Cancel</button>
+      </div>
+    </dialog>
+
     <dialog id="missedDialog" aria-labelledby="missedTitle">
       <div class="form">
         <div class="sheet-head">
@@ -217,6 +263,6 @@
     </footer>
   </main>
 
-  <script type="module" src="app.js?v=0.7.0"></script>
+  <script type="module" src="app.js?v=0.8.0"></script>
 </body>
 </html>

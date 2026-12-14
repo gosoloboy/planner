@@ -1,7 +1,8 @@
-// Planner — v0.7: update fix
-import { watchUser, signIn, signOutUser, watchTasks, addTask, updateTask, setDone, moveTask, removeTask } from './firebase.js?v=0.7.0';
+// Planner — v0.8: repeating tasks
+import { watchUser, signIn, signOutUser, watchTasks, addTask, updateTask, setDone, moveTask, removeTask, watchSeries, createSeries, stopSeries } from './firebase.js?v=0.8.0';
+import { describe, ruleFrom, sameRule, ordinal } from './repeat.js?v=0.8.0';
 
-const APP_VERSION = 'v0.7.0'; // keep in step with the ?v= stamps in index.html and CACHE_VERSION in sw.js
+const APP_VERSION = 'v0.8.0'; // keep in step with the ?v= stamps in index.html and CACHE_VERSION in sw.js
 const $ = (id) => document.getElementById(id);
 
 // ---------- Dates and times ----------
@@ -81,7 +82,9 @@ function assignLanes(spans) {
 // ---------- State ----------
 let user = null;
 let stopTasks = null;
+let stopSeriesWatch = null;
 let allTasks = [];
+let seriesById = {};   // repeat rules, by series ID
 let syncState = { pending: false };
 let selected = todayISO();          // the day shown on the dial
 let monthCursor = selected.slice(0, 7); // 'YYYY-MM' shown in month view
@@ -233,6 +236,7 @@ function taskRow(t, { pinned = null, past = false } = {}) {
   const title = document.createElement('div'); title.className = 'title'; title.textContent = t.title;
   const meta = document.createElement('div'); meta.className = 'meta';
   meta.textContent = [prettyTime(t.start), prettyTime(t.end)].filter(Boolean).join('–') + (t.notify ? ' · Reminder on' : '');
+  if (t.seriesId) { const rep = document.createElement('span'); rep.className = 'rep'; rep.textContent = ' · ↻ Repeats'; meta.appendChild(rep); }
   if (pinned) { const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = pinned === 'early' ? 'before 7am' : 'after 11pm'; meta.appendChild(tag); }
   info.append(title, meta);
   const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = CAT_COLOURS[t.category] || '#9FB3CF';
@@ -249,14 +253,15 @@ function anytimeChip(t) {
   tick.append(ring);
   tick.addEventListener('click', () => setDone(user.uid, t.id, !t.done));
   const open = document.createElement('button'); open.className = 'chip-open';
-  open.textContent = t.title;
+  open.textContent = (t.seriesId ? '↻ ' : '') + t.title;
   open.setAttribute('aria-label', `Edit: ${t.title}`);
   open.addEventListener('click', () => openSheet(t));
   chip.append(tick, open);
   return chip;
 }
 // ---------- Missed tasks ----------
-const missedTasks = () => allTasks.filter((t) => t.date < todayISO() && !t.done).sort(byKey);
+// Repeating tasks are left out on purpose: there's another one coming anyway
+const missedTasks = () => allTasks.filter((t) => t.date < todayISO() && !t.done && !t.seriesId).sort(byKey);
 
 function renderMissedBanner() {
   const n = missedTasks().length;
@@ -432,10 +437,13 @@ function show(state) {
 watchUser((u) => {
   user = u;
   if (stopTasks) { stopTasks(); stopTasks = null; }
+  if (stopSeriesWatch) { stopSeriesWatch(); stopSeriesWatch = null; }
   allTasks = [];
+  seriesById = {};
   if (!u) { view = 'day'; show('out'); $('heading').textContent = 'Your day'; $('date').textContent = longDate(todayISO()); updateStatus(); return; }
   show('in');
   render();
+  stopSeriesWatch = watchSeries(u.uid, (list) => { seriesById = Object.fromEntries(list.map((x) => [x.id, x])); });
   stopTasks = watchTasks(u.uid, (tasks, meta) => {
     if (tasks === null) {
       $('schedEmpty').hidden = false;
@@ -482,6 +490,93 @@ function formEnd() {
   return hhmmOf(Math.min(minutesOf(form.start) + Number(form.len), 23 * 60 + 59)); // never past midnight
 }
 
+// ---------- Repeat options in the sheet ----------
+function repeatFormFrom(series, iso) {
+  const base = { repeat: 'never', mstyle: 'date', customDays: [fromISO(iso).getDay()], endMode: 'never', endDate: '' };
+  if (!series || !series.rule) return base;
+  const r = series.rule;
+  const map = { daily: 'daily', weekdays: 'weekdays', weekly: 'weekly', custom: 'custom', monthlyDate: 'monthly', monthlyNth: 'monthly' };
+  return {
+    repeat: map[r.freq] || 'never',
+    mstyle: r.freq === 'monthlyNth' ? 'nth' : 'date',
+    customDays: r.days ? [...r.days] : base.customDays,
+    endMode: series.endDate ? 'date' : 'never',
+    endDate: series.endDate || ''
+  };
+}
+
+// The rule the sheet currently describes (null = doesn't repeat)
+function formRule() {
+  if (form.repeat === 'never') return null;
+  const key = form.repeat === 'monthly' ? (form.mstyle === 'nth' ? 'monthlyNth' : 'monthlyDate') : form.repeat;
+  return ruleFrom(key, form.date, form.customDays);
+}
+const formEndDate = () => (form.repeat !== 'never' && form.endMode === 'date' && form.endDate ? form.endDate : null);
+
+function paintRepeat() {
+  setPressed('repeatChips', 'rep', form.repeat);
+  const d = fromISO(form.date);
+  const dowName = d.toLocaleDateString('en-GB', { weekday: 'long' });
+  $('repeatChips').querySelector('[data-rep="weekly"]').textContent = `Weekly (${dowName.slice(0, 3)})`;
+  $('mDateBtn').textContent = `On the ${ordinal(d.getDate())}`;
+  $('mNthBtn').textContent = `On the ${ordinal(Math.ceil(d.getDate() / 7))} ${dowName}`;
+  $('monthlyChips').hidden = form.repeat !== 'monthly';
+  setPressed('monthlyChips', 'mstyle', form.mstyle);
+  $('dayToggles').hidden = form.repeat !== 'custom';
+  for (const b of $('dayToggles').querySelectorAll('.day')) b.setAttribute('aria-pressed', String(form.customDays.includes(Number(b.dataset.dow))));
+  $('endsBlock').hidden = form.repeat === 'never';
+  setPressed('endChips', 'end', form.endMode);
+  $('fEndDate').hidden = form.endMode !== 'date' || form.repeat === 'never';
+
+  const rule = formRule();
+  let text = rule ? describe(rule) : '';
+  if (rule && form.repeat === 'monthly') text += ' (skips months without one)';
+  if (rule && formEndDate()) text += `, until ${shortDate(formEndDate())}`;
+  $('repeatSummary').textContent = text;
+  $('repeatSummary').hidden = !text;
+}
+
+$('repeatChips').addEventListener('click', (e) => { const b = e.target.closest('.pick'); if (b) { form.repeat = b.dataset.rep; paintSheet(); } });
+$('monthlyChips').addEventListener('click', (e) => { const b = e.target.closest('.pick'); if (b) { form.mstyle = b.dataset.mstyle; paintSheet(); } });
+$('dayToggles').addEventListener('click', (e) => {
+  const b = e.target.closest('.day'); if (!b) return;
+  const dow = Number(b.dataset.dow);
+  form.customDays = form.customDays.includes(dow) ? form.customDays.filter((x) => x !== dow) : [...form.customDays, dow];
+  paintSheet();
+});
+$('endChips').addEventListener('click', (e) => {
+  const b = e.target.closest('.pick'); if (!b) return;
+  form.endMode = b.dataset.end;
+  if (form.endMode === 'date' && !form.endDate) { form.endDate = addDays(form.date, 28); $('fEndDate').value = form.endDate; }
+  paintSheet();
+});
+$('fEndDate').addEventListener('change', () => { form.endDate = $('fEndDate').value; paintSheet(); });
+
+// "Only this occurrence" or "This and all future occurrences"? Resolves to 'one', 'future' or null (cancel).
+function askScope(kind) {
+  const dlg = $('scopeDialog');
+  $('scopeTitle').textContent = kind === 'delete' ? 'Delete a repeating task' : 'Change a repeating task';
+  $('scopeText').textContent = kind === 'delete'
+    ? 'Delete just this day, or this day and every one after it? Earlier days stay as they are.'
+    : 'Apply your changes to just this day, or to this day and every one after it?';
+  $('scopeOne').textContent = kind === 'delete' ? 'Delete only this occurrence' : 'Only this occurrence';
+  $('scopeFuture').textContent = kind === 'delete' ? 'Delete this and all future occurrences' : 'This and all future occurrences';
+  return new Promise((resolve) => {
+    const onClick = (e) => {
+      const b = e.target.closest('[data-scope]'); if (!b) return;
+      cleanup(); dlg.close(); resolve(b.dataset.scope === 'cancel' ? null : b.dataset.scope);
+    };
+    const onCancel = () => { cleanup(); resolve(null); };
+    const cleanup = () => { dlg.removeEventListener('click', onClick); dlg.removeEventListener('cancel', onCancel); };
+    dlg.addEventListener('click', onClick);
+    dlg.addEventListener('cancel', onCancel);
+    dlg.showModal();
+  });
+}
+
+// Copies of a series on or after a date (the ones "this and all future" replaces)
+const copiesFrom = (seriesId, iso) => allTasks.filter((t) => t.seriesId === seriesId && t.date >= iso).map((t) => t.id);
+
 function openSheet(task = null) {
   editing = task;
   const today = todayISO();
@@ -495,14 +590,16 @@ function openSheet(task = null) {
     form = {
       title: task.title, date: task.date, anytime: !!task.anytime || !task.start,
       start: task.start || nextHalfHour(), len, end: task.end || '',
-      category: task.category || 'work', notify: !!task.notify, before: String(task.notifyBefore ?? 10)
+      category: task.category || 'work', notify: !!task.notify, before: String(task.notifyBefore ?? 10),
+      ...repeatFormFrom(task.seriesId ? seriesById[task.seriesId] : null, task.date)
     };
   } else {
     const date = baseDay < today ? today : baseDay;
     form = {
       title: '', date, anytime: false,
       start: date === today ? nextHalfHour() : '09:00', len: '60', end: '',
-      category: 'work', notify: false, before: '10'
+      category: 'work', notify: false, before: '10',
+      ...repeatFormFrom(null, date)
     };
   }
   $('sheetTitle').textContent = task ? 'Edit task' : 'New task';
@@ -515,6 +612,10 @@ function openSheet(task = null) {
   $('fAnytime').checked = form.anytime;
   $('fNotify').checked = form.notify;
   $('fDate').hidden = true;
+  $('fEndDate').hidden = form.endMode !== 'date';
+  $('fEndDate').value = form.endDate;
+  // A copy whose repeat rule hasn't loaded yet (e.g. first open offline) can only be edited on its own
+  $('repeatGroup').hidden = !!(task && task.seriesId && !seriesById[task.seriesId]);
   paintSheet();
   sheet.showModal();
   if (!task) $('fTitle').focus();
@@ -537,6 +638,7 @@ function paintSheet() {
   setPressed('lenChips', 'len', form.len);
   $('endField').hidden = form.len !== 'custom';
   setPressed('catChips', 'cat', form.category);
+  if (!$('repeatGroup').hidden) paintRepeat();
   setPressed('beforeChips', 'before', form.before);
   $('beforeChips').classList.toggle('off', !form.notify);
 
@@ -593,19 +695,33 @@ $('fAnytime').addEventListener('change', () => { form.anytime = $('fAnytime').ch
 $('fNotify').addEventListener('change', () => { form.notify = $('fNotify').checked; paintSheet(); });
 
 $('sheetCancel').addEventListener('click', () => sheet.close());
-$('deleteBtn').addEventListener('click', () => {
-  if (editing && confirm(`Delete "${editing.title}"?`)) { removeTask(user.uid, editing.id); sheet.close(); }
+$('deleteBtn').addEventListener('click', async () => {
+  if (!editing) return;
+  const series = editing.seriesId ? seriesById[editing.seriesId] : null;
+  if (series) {
+    const scope = await askScope('delete');
+    if (!scope) return;
+    if (scope === 'one') removeTask(user.uid, editing.id);
+    else stopSeries(user.uid, series, editing.date, copiesFrom(series.id, editing.date)).catch((err) => alert(`Couldn't delete (${err.code || err.message}).`));
+    sheet.close();
+    return;
+  }
+  if (confirm(`Delete "${editing.title}"?`)) { removeTask(user.uid, editing.id); sheet.close(); }
 });
 
-$('taskForm').addEventListener('submit', (e) => {
+$('taskForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   form.title = $('fTitle').value;
   const end = formEnd();
+  const rule = $('repeatGroup').hidden ? null : formRule();
+  const endDate = formEndDate();
   let problem = '';
   if (!form.title.trim()) problem = 'Give the task a name.';
   else if (!form.date) problem = 'Pick a date.';
   else if (!form.anytime && !form.start) problem = 'Pick a start time, or switch on "Anytime".';
   else if (!form.anytime && end && end <= form.start) problem = 'The end time must be after the start time.';
+  else if (rule && rule.freq === 'custom' && !rule.days.length) problem = 'Pick at least one day to repeat on.';
+  else if (endDate && endDate < form.date) problem = 'The repeat end date must be on or after the task date.';
   if (problem) { $('formError').textContent = problem; $('formError').hidden = false; return; }
 
   const task = {
@@ -613,12 +729,31 @@ $('taskForm').addEventListener('submit', (e) => {
     anytime: form.anytime, start: form.start, end,
     notify: form.notify, notifyBefore: form.before
   };
-  const save = editing ? updateTask(user.uid, editing, task) : addTask(user.uid, task);
-  save.catch((err) => alert(`Couldn't save (${err.code || err.message}).`));
+  const fail = (err) => alert(`Couldn't save (${err.code || err.message}).`);
+  const series = editing && editing.seriesId ? seriesById[editing.seriesId] : null;
+
+  if (!editing) {
+    (rule ? createSeries(user.uid, task, rule, endDate) : addTask(user.uid, task)).catch(fail);
+  } else if (!series) {
+    // A one-off task (or a copy whose rule isn't loaded): setting Repeat turns it into a series
+    if (rule && !editing.seriesId) createSeries(user.uid, task, rule, endDate, { deleteIds: [editing.id] }).catch(fail);
+    else updateTask(user.uid, editing, task).catch(fail);
+  } else if (!rule) {
+    // Repeat switched to Never: this day becomes a normal task and the repeats after it stop
+    const later = copiesFrom(series.id, plusDay(editing.date)).filter((id) => id !== editing.id);
+    stopSeries(user.uid, series, plusDay(editing.date), later).catch(fail);
+    updateTask(user.uid, editing, task, { seriesId: null }).catch(fail);
+  } else {
+    const ruleChanged = !sameRule(rule, series.rule) || (endDate || null) !== (series.endDate || null);
+    const scope = ruleChanged ? 'future' : await askScope('edit');
+    if (!scope) return; // cancelled: keep the sheet open
+    if (scope === 'one') updateTask(user.uid, editing, task).catch(fail);
+    else createSeries(user.uid, task, rule, endDate, { replace: { series, fromIso: editing.date }, deleteIds: copiesFrom(series.id, editing.date) }).catch(fail);
+  }
   sheet.close(); // already saved on this device; it syncs in the background
-  // Jump to the day the task landed on, so you can see it
   if (view === 'day' && form.date !== selected) selectDay(form.date);
 });
+const plusDay = (iso) => addDays(iso, 1);
 
 $('addBtn').addEventListener('click', () => openSheet());
 

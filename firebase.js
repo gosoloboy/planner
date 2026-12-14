@@ -10,8 +10,9 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy,
-  serverTimestamp, Timestamp
+  serverTimestamp, Timestamp, writeBatch
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { windowFor, datesBetween, occurrenceId, plusDays } from './repeat.js?v=0.8.0';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyANLeIiHVacxRDwfBa9bOF1APMYSCJAS_4',
@@ -127,10 +128,10 @@ export function addTask(uid, task) {
 
 // Save edits. The reminder is re-armed only if its timing changed,
 // so fixing a typo never re-sends a reminder you already got.
-export function updateTask(uid, old, task) {
+export function updateTask(uid, old, task, extra = {}) {
   const clean = cleanTask(task);
   const timingChanged = ['date', 'start', 'anytime', 'notify', 'notifyBefore'].some((k) => (old[k] ?? null) !== (clean[k] ?? null));
-  const changes = { ...clean, updatedAt: serverTimestamp() };
+  const changes = { ...clean, ...extra, updatedAt: serverTimestamp() };
   if (timingChanged) changes.notified = alreadyPassed(clean.notifyAt);
   return updateDoc(doc(db, 'users', uid, 'tasks', old.id), changes);
 }
@@ -153,4 +154,76 @@ export function moveTask(uid, task, newDate) {
 
 export function removeTask(uid, id) {
   return deleteDoc(doc(db, 'users', uid, 'tasks', id));
+}
+
+// ---------- Repeating tasks (series) ----------
+// A series stores the repeat rule once. Real tasks are created for the next 8 weeks;
+// the Apps Script tops them up every night.
+
+function seriesRef(uid) {
+  return collection(db, 'users', uid, 'series');
+}
+
+export function watchSeries(uid, callback) {
+  return onSnapshot(seriesRef(uid), (snap) => {
+    callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  }, (err) => console.error('Could not load repeats:', err));
+}
+
+// Ends a series the day before `fromIso` (or removes it if nothing is left), inside a batch
+function endSeriesIn(batch, uid, series, fromIso) {
+  const ref = doc(db, 'users', uid, 'series', series.id);
+  if (fromIso <= series.startDate) batch.delete(ref);
+  else batch.update(ref, { endDate: plusDays(fromIso, -1), updatedAt: serverTimestamp() });
+}
+
+/**
+ * Creates a repeating task.
+ *   task      – form values (title, start, end, anytime, category, notify, notifyBefore); its date is the start date
+ *   rule      – from repeat.js
+ *   endDate   – 'YYYY-MM-DD' or null
+ *   replace   – optional { series, fromIso } to end an older series first ("this and all future")
+ *   deleteIds – task IDs to remove in the same step (old copies, or the one-off being turned into a repeat)
+ * Everything happens in one batch, so it's all-or-nothing, and it works offline.
+ */
+export function createSeries(uid, task, rule, endDate, { replace = null, deleteIds = [] } = {}) {
+  const batch = writeBatch(db);
+  if (replace) endSeriesIn(batch, uid, replace.series, replace.fromIso);
+  deleteIds.forEach((id) => batch.delete(doc(db, 'users', uid, 'tasks', id)));
+
+  const template = cleanTask(task);
+  delete template.notifyAt;
+  delete template.date;
+  const seriesDoc = doc(seriesRef(uid));
+  const series = {
+    ...template, rule, startDate: task.date, endDate: endDate || null,
+    generatedUntil: plusDays(task.date, -1)
+  };
+
+  const today = localToday();
+  const { from, to } = windowFor(series, today);
+  const dates = from <= to ? datesBetween(rule, from, to) : [];
+  dates.forEach((iso) => {
+    const occ = cleanTask({ ...task, date: iso });
+    batch.set(doc(db, 'users', uid, 'tasks', occurrenceId(seriesDoc.id, iso)), {
+      ...occ, done: false, notified: alreadyPassed(occ.notifyAt), seriesId: seriesDoc.id,
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+    });
+  });
+  if (to >= from) series.generatedUntil = to;
+  batch.set(seriesDoc, { ...series, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  return batch.commit();
+}
+
+/** Stops a series from `fromIso` on and removes those upcoming copies ("delete this and all future"). */
+export function stopSeries(uid, series, fromIso, deleteIds) {
+  const batch = writeBatch(db);
+  endSeriesIn(batch, uid, series, fromIso);
+  deleteIds.forEach((id) => batch.delete(doc(db, 'users', uid, 'tasks', id)));
+  return batch.commit();
+}
+
+function localToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

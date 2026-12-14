@@ -27,6 +27,11 @@ service cloud.firestore {
       allow create, update: if isMe(userId) && validTask();
     }
 
+    // Repeat rules (v0.8)
+    match /users/{userId}/series/{seriesId} {
+      allow read, write: if isMe(userId);
+    }
+
     // Everything else is locked
     match /{path=**} {
       allow read, write: if false;

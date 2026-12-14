@@ -336,3 +336,18 @@ dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
 
 /* ----- v0.7: update banner ----- */
 .banner.update { background: #E6EEFD; color: #1F3F8F; }
+
+/* ----- v0.8: repeating tasks ----- */
+.days-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.day {
+  height: 44px; border-radius: 12px; border: 1px solid #C9D6E8; background: var(--card); color: var(--ink);
+  font: 600 14px Sora, system-ui, sans-serif; cursor: pointer;
+}
+.day[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+#endsBlock { display: flex; flex-direction: column; gap: 8px; }
+#endsBlock[hidden] { display: none; }
+.ends-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ends-label { font-size: 14px; font-weight: 500; }
+.rep { color: var(--work); font-weight: 600; }
+.scope-title { margin: 0; font-size: 18px; font-weight: 700; }
+.ghost-btn.wide { min-height: 48px; font-size: 15px; font-weight: 600; }
