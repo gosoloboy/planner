@@ -115,6 +115,17 @@ export function setDone(uid, id, done) {
   return updateDoc(doc(db, 'users', uid, 'tasks', id), { done, updatedAt: serverTimestamp() });
 }
 
+// Move a task to another day. Its time stays the same, and its reminder is re-armed for the new day.
+export function moveTask(uid, task, newDate) {
+  const moved = { ...task, date: newDate };
+  return updateDoc(doc(db, 'users', uid, 'tasks', task.id), {
+    date: newDate,
+    notified: false,
+    notifyAt: reminderTime(moved),
+    updatedAt: serverTimestamp()
+  });
+}
+
 export function removeTask(uid, id) {
   return deleteDoc(doc(db, 'users', uid, 'tasks', id));
 }

@@ -27,9 +27,14 @@
     <header class="top">
       <div>
         <div class="date" id="date"></div>
-        <h1>Your day</h1>
+        <h1 id="heading">Your day</h1>
       </div>
-      <button id="signOutBtn" class="ghost-btn" hidden>Sign out</button>
+      <div class="top-actions" id="topActions" hidden>
+        <button id="todayBtn" class="ghost-btn" hidden>Today</button>
+        <button id="monthBtn" class="icon-btn" aria-label="Month view">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        </button>
+      </div>
     </header>
 
     <!-- Shown while Firebase starts up -->
@@ -45,10 +50,25 @@
       <p id="signInError" class="error" hidden></p>
     </section>
 
-    <!-- Signed in -->
+    <!-- Signed in: day view -->
     <section id="signedInView" hidden>
-      <div class="dial-wrap">
-        <svg id="dial" viewBox="0 0 350 300" role="img" aria-label="Dial of today from 7am to 11pm"></svg>
+      <button id="missedBanner" class="banner" hidden>
+        <span id="missedText"></span>
+        <span class="banner-link">Review</span>
+      </button>
+
+      <div class="week">
+        <button id="prevWeek" class="arrow" aria-label="Previous week">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div id="weekDays" class="week-days"></div>
+        <button id="nextWeek" class="arrow" aria-label="Next week">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+
+      <div class="dial-wrap" id="dialWrap">
+        <svg id="dial" viewBox="0 0 350 300" role="img" aria-label="Dial from 7am to 11pm"></svg>
         <div class="dial-centre" aria-live="polite">
           <div class="kicker" id="cKicker"></div>
           <div class="centre-title" id="cTitle"></div>
@@ -59,7 +79,7 @@
       <section class="block">
         <h2 class="label">Scheduled</h2>
         <ul id="schedList" class="tasks card-list"></ul>
-        <p id="schedEmpty" class="muted pad" hidden>Nothing scheduled today. Tap + to add a task.</p>
+        <p id="schedEmpty" class="muted pad" hidden>Nothing scheduled. Tap + to add a task.</p>
       </section>
 
       <section class="block">
@@ -67,11 +87,32 @@
         <div id="anyList" class="chips"></div>
         <p id="anyEmpty" class="muted pad" hidden>None</p>
       </section>
+    </section>
 
-      <section class="block" id="upcomingBlock" hidden>
-        <h2 class="label">Coming up</h2>
-        <ul id="upList" class="tasks card-list"></ul>
-      </section>
+    <!-- Signed in: month view -->
+    <section id="monthView" hidden>
+      <div class="month-head">
+        <button id="prevMonth" class="arrow" aria-label="Previous month">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <h2 id="monthTitle"></h2>
+        <button id="nextMonth" class="arrow" aria-label="Next month">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+      <div class="card month-card">
+        <div class="month-dow" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+        <div id="monthGrid" class="month-grid"></div>
+      </div>
+      <div class="card">
+        <div class="pick-head">
+          <h2 id="pickTitle"></h2>
+          <span id="pickHours" class="muted"></span>
+        </div>
+        <ul id="pickList" class="pick-list"></ul>
+        <p id="pickEmpty" class="muted" hidden>Nothing planned yet.</p>
+        <button id="openDayBtn" class="primary-btn">Open this day</button>
+      </div>
     </section>
 
     <button id="addBtn" class="fab" aria-label="Add task" hidden>
@@ -134,8 +175,21 @@
       </form>
     </dialog>
 
+    <dialog id="missedDialog" aria-labelledby="missedTitle">
+      <div class="form">
+        <div class="sheet-head">
+          <h2 id="missedTitle">Not done yet</h2>
+          <button type="button" id="closeMissed" class="ghost-btn">Close</button>
+        </div>
+        <p class="muted">These are from earlier days. Move them, tick them off, or let them go.</p>
+        <ul id="missedList" class="missed-list"></ul>
+        <button id="moveAllBtn" class="primary-btn">Move all to today</button>
+      </div>
+    </dialog>
+
     <footer class="foot">
       <span id="status">Online</span>
+      <button id="signOutBtn" class="link-btn" hidden>Sign out</button>
       <span id="version"></span>
     </footer>
   </main>
