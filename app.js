@@ -1,7 +1,7 @@
-// Planner — step 6: add and edit screen
-import { watchUser, signIn, signOutUser, watchTasks, addTask, updateTask, setDone, moveTask, removeTask } from './firebase.js';
+// Planner — v0.7: update fix
+import { watchUser, signIn, signOutUser, watchTasks, addTask, updateTask, setDone, moveTask, removeTask } from './firebase.js?v=0.7.0';
 
-const APP_VERSION = 'v0.6.0'; // keep in step with CACHE_VERSION in sw.js
+const APP_VERSION = 'v0.7.0'; // keep in step with the ?v= stamps in index.html and CACHE_VERSION in sw.js
 const $ = (id) => document.getElementById(id);
 
 // ---------- Dates and times ----------
@@ -622,9 +622,25 @@ $('taskForm').addEventListener('submit', (e) => {
 
 $('addBtn').addEventListener('click', () => openSheet());
 
-// ---------- Service worker (install + offline) ----------
+// ---------- Service worker (install + offline + update banner) ----------
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Service worker failed to register:', err));
+  const hadController = !!navigator.serviceWorker.controller; // false on the very first install
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js');
+      // When a newer version finishes installing, offer a one-tap reload
+      reg.addEventListener('updatefound', () => {
+        const worker = reg.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'activated' && hadController) $('updateBanner').hidden = false;
+        });
+      });
+      // Check for updates whenever the app comes back to the front
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    } catch (err) {
+      console.warn('Service worker failed to register:', err);
+    }
   });
 }
+$('updateBanner').addEventListener('click', () => location.reload());

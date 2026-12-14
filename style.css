@@ -333,3 +333,6 @@ dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
 .chip .chip-open { min-height: 44px; padding: 0 16px 0 8px; border: 0; background: none; color: var(--ink); cursor: pointer; font: 500 14px Sora, system-ui, sans-serif; }
 .chip.done .chip-open { text-decoration: line-through; }
 .pick-list li button { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 40px; border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+
+/* ----- v0.7: update banner ----- */
+.banner.update { background: #E6EEFD; color: #1F3F8F; }

@@ -1,14 +1,15 @@
 // Planner — service worker
 // Bump CACHE_VERSION whenever you upload new files, so phones pick up the update.
-const CACHE_VERSION = 'planner-v0.6.0';
+const CACHE_VERSION = 'planner-v0.7.0';
+const V = '0.7.0'; // must match the ?v= stamps in index.html and app.js
 const LIB_CACHE = 'planner-libs-v1'; // Firebase + font files from Google
 
 const APP_FILES = [
   './',
   './index.html',
-  './style.css',
-  './app.js',
-  './firebase.js',
+  `./style.css?v=${V}`,
+  `./app.js?v=${V}`,
+  `./firebase.js?v=${V}`,
   './manifest.json',
   './icon-192.png',
   './icon-512.png',

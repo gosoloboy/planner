@@ -20,7 +20,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap">
 
-  <link rel="stylesheet" href="style.css">
+  <!-- When releasing a new version, change ?v= here, in app.js (firebase import) and in sw.js -->
+  <link rel="stylesheet" href="style.css?v=0.7.0">
 </head>
 <body>
   <main class="app">
@@ -36,6 +37,11 @@
         </button>
       </div>
     </header>
+
+    <button id="updateBanner" class="banner update" hidden>
+      <span>A new version is ready</span>
+      <span class="banner-link">Reload</span>
+    </button>
 
     <!-- Shown while Firebase starts up -->
     <section id="loadingView" class="card muted">Loading…</section>
@@ -211,6 +217,6 @@
     </footer>
   </main>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=0.7.0"></script>
 </body>
 </html>
