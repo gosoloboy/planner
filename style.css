@@ -1,0 +1,69 @@
+/* Planner — base styles (Day Dial look) */
+:root {
+  --bg: #EAF2FB;
+  --ink: #0B2545;
+  --muted: #4A5D7A;
+  --track: #D5E2F2;
+  --card: #FFFFFF;
+  --work: #2F6FEB;
+  --personal: #E0483F;
+  --health: #0E8F6A;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Sora, system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app {
+  max-width: 480px;
+  min-height: 100vh;
+  margin: 0 auto;
+  /* keep clear of the phone's notch and home bar */
+  padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.top { display: flex; justify-content: space-between; align-items: center; }
+.date { font-size: 13px; font-weight: 500; color: var(--muted); }
+h1 { margin: 2px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+
+.dial-wrap { position: relative; width: 100%; max-width: 350px; align-self: center; }
+#dial { display: block; width: 100%; height: auto; }
+.dial-centre {
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: 40%;
+  text-align: center;
+  display: flex; flex-direction: column; gap: 4px;
+  pointer-events: none;
+}
+.kicker { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.centre-title { font-size: 16px; font-weight: 700; line-height: 1.2; }
+.centre-sub { font-size: 13px; font-weight: 600; color: var(--work); }
+
+.note {
+  margin: 0;
+  background: var(--card);
+  border-radius: 16px;
+  padding: 16px;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}

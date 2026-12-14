@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Planner</title>
+  <meta name="theme-color" content="#EAF2FB">
+  <meta name="description" content="My personal day planner">
+
+  <!-- Install as an app -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Planner">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <!-- Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div>
+        <div class="date" id="date"></div>
+        <h1>Your day</h1>
+      </div>
+    </header>
+
+    <section class="dial-wrap" aria-label="Today's dial">
+      <svg id="dial" viewBox="0 0 350 300" role="img" aria-label="Empty dial from 7am to 11pm"></svg>
+      <div class="dial-centre">
+        <div class="kicker">Coming soon</div>
+        <div class="centre-title">No tasks yet</div>
+        <div class="centre-sub">They arrive in step 3</div>
+      </div>
+    </section>
+
+    <p class="note">The app skeleton is working. Next up: sign-in and your tasks.</p>
+
+    <footer class="foot">
+      <span id="status">Online</span>
+      <span id="version"></span>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
