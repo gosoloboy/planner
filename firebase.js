@@ -12,7 +12,7 @@ import {
   collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy,
   serverTimestamp, Timestamp, writeBatch
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { windowFor, datesBetween, occurrenceId, plusDays } from './repeat.js?v=0.8.0';
+import { windowFor, datesBetween, occurrenceId, plusDays } from './repeat.js?v=0.9.0';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyANLeIiHVacxRDwfBa9bOF1APMYSCJAS_4',
@@ -103,7 +103,9 @@ function cleanTask(task) {
     anytime,
     category: task.category,                           // 'work' | 'personal' | 'health'
     notify: !!task.notify && !anytime,
-    notifyBefore: Number(task.notifyBefore) || 0       // minutes
+    notifyBefore: Number(task.notifyBefore) || 0,      // minutes
+    location: (task.location || '').trim().slice(0, 300) || null,
+    notes: (task.notes || '').replace(/\s+$/, '').slice(0, 5000) || null
   };
   clean.notifyAt = reminderTime(clean);
   return clean;
@@ -119,6 +121,7 @@ export function addTask(uid, task) {
   // Not awaited on purpose: the change is saved locally at once and syncs when it can
   return addDoc(tasksRef(uid), {
     ...clean,
+    checked: task.checked || [],                       // ticked checklist items
     done: false,
     notified: alreadyPassed(clean.notifyAt),
     createdAt: serverTimestamp(),
@@ -134,6 +137,11 @@ export function updateTask(uid, old, task, extra = {}) {
   const changes = { ...clean, ...extra, updatedAt: serverTimestamp() };
   if (timingChanged) changes.notified = alreadyPassed(clean.notifyAt);
   return updateDoc(doc(db, 'users', uid, 'tasks', old.id), changes);
+}
+
+// Ticking a checklist item saves straight away, without pressing Save
+export function setChecked(uid, id, checked) {
+  return updateDoc(doc(db, 'users', uid, 'tasks', id), { checked, updatedAt: serverTimestamp() });
 }
 
 export function setDone(uid, id, done) {
@@ -206,7 +214,7 @@ export function createSeries(uid, task, rule, endDate, { replace = null, deleteI
   dates.forEach((iso) => {
     const occ = cleanTask({ ...task, date: iso });
     batch.set(doc(db, 'users', uid, 'tasks', occurrenceId(seriesDoc.id, iso)), {
-      ...occ, done: false, notified: alreadyPassed(occ.notifyAt), seriesId: seriesDoc.id,
+      ...occ, checked: [], done: false, notified: alreadyPassed(occ.notifyAt), seriesId: seriesDoc.id,
       createdAt: serverTimestamp(), updatedAt: serverTimestamp()
     });
   });

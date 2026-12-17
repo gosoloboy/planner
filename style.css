@@ -351,3 +351,32 @@ dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
 .rep { color: var(--work); font-weight: 600; }
 .scope-title { margin: 0; font-size: 18px; font-weight: 700; }
 .ghost-btn.wide { min-height: 48px; font-size: 15px; font-weight: 600; }
+
+/* ----- v0.9: location, notes and checklist ----- */
+.loc-row { display: flex; gap: 8px; align-items: center; }
+.loc-row .text-in { flex: 1; min-width: 0; }
+.maps-btn {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  min-height: 44px; padding: 0 12px; border-radius: 10px;
+  background: #E6EEFD; color: #1F3F8F; text-decoration: none;
+  font: 600 13px Sora, system-ui, sans-serif;
+}
+.notes-in {
+  width: 100%; min-height: 96px; padding: 10px 12px; resize: vertical;
+  border: 1px solid #C9D6E8; border-radius: 10px; background: #F7FAFD; color: var(--ink);
+  font: 400 15px/1.5 Sora, system-ui, sans-serif;
+}
+.checklist { list-style: none; margin: 0; padding: 4px 0 0; display: flex; flex-direction: column; gap: 2px; }
+.checklist .note-line { font-size: 14px; color: var(--muted); padding: 6px 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.checklist button {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 4px;
+  border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer;
+  font: 500 15px Sora, system-ui, sans-serif;
+}
+.checklist .box { width: 22px; height: 22px; flex: none; border-radius: 6px; border: 2px solid #9FB3CF; display: flex; align-items: center; justify-content: center; }
+.checklist button[aria-pressed="true"] .box { background: var(--work); border-color: var(--work); }
+.checklist button[aria-pressed="true"] .item-text { text-decoration: line-through; color: var(--muted); }
+.checklist .item-text { overflow-wrap: anywhere; }
+.extra { color: var(--muted); }
+/* Keep Cancel / Save reachable while scrolling a long sheet */
+dialog.sheet .sheet-head { position: sticky; top: -16px; z-index: 2; margin: -16px -20px 0; padding: 16px 20px 10px; background: var(--card); border-bottom: 1px solid #EEF2F7; }

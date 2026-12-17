@@ -1,8 +1,8 @@
-// Planner — v0.8: repeating tasks
-import { watchUser, signIn, signOutUser, watchTasks, addTask, updateTask, setDone, moveTask, removeTask, watchSeries, createSeries, stopSeries } from './firebase.js?v=0.8.0';
-import { describe, ruleFrom, sameRule, ordinal } from './repeat.js?v=0.8.0';
+// Planner — v0.9: notes, checklist and location
+import { watchUser, signIn, signOutUser, watchTasks, addTask, updateTask, setDone, setChecked, moveTask, removeTask, watchSeries, createSeries, stopSeries } from './firebase.js?v=0.9.0';
+import { describe, ruleFrom, sameRule, ordinal } from './repeat.js?v=0.9.0';
 
-const APP_VERSION = 'v0.8.0'; // keep in step with the ?v= stamps in index.html and CACHE_VERSION in sw.js
+const APP_VERSION = 'v0.9.0'; // keep in step with the ?v= stamps in index.html and CACHE_VERSION in sw.js
 const $ = (id) => document.getElementById(id);
 
 // ---------- Dates and times ----------
@@ -33,6 +33,34 @@ function prettyTime(hhmm) {
 function clockLabel(hours) { const h = Math.floor(hours), m = Math.floor((hours - h) * 60); return `${h % 12 || 12}:${pad(m)}`; }
 function duration(mins) { const h = Math.floor(mins / 60), m = mins % 60; return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`; }
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// ---------- Notes and checklist ----------
+// Lines starting with "-" are checklist items; every other line is a plain note.
+function noteLines(notes) {
+  return (notes || '').split('\n').map((line) => {
+    const m = line.match(/^\s*-\s*(.*)$/);
+    return m ? { item: true, text: m[1].trim() } : { item: false, text: line };
+  }).filter((l) => (l.item ? l.text : true));
+}
+const checklistItems = (notes) => noteLines(notes).filter((l) => l.item).map((l) => l.text);
+function checklistCount(t) {
+  const items = checklistItems(t.notes);
+  if (!items.length) return null;
+  const ticked = items.filter((x) => (t.checked || []).includes(x)).length;
+  return { ticked, total: items.length };
+}
+// A link that opens the place in Google Maps (the app if installed, otherwise the website)
+const mapsUrl = (place) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
+
+// Small markers for a task's extras, e.g. " · 📍 Tiong Bahru Market · ☑ 2/5"
+function extrasText(t, { withPlace = true } = {}) {
+  const bits = [];
+  if (t.location) bits.push(withPlace ? `📍 ${t.location}` : '📍');
+  const c = checklistCount(t);
+  if (c) bits.push(`☑ ${c.ticked}/${c.total}`);
+  else if (t.notes) bits.push('📝');
+  return bits.length ? ' · ' + bits.join(' · ') : '';
+}
 
 $('version').textContent = APP_VERSION;
 
@@ -237,6 +265,8 @@ function taskRow(t, { pinned = null, past = false } = {}) {
   const meta = document.createElement('div'); meta.className = 'meta';
   meta.textContent = [prettyTime(t.start), prettyTime(t.end)].filter(Boolean).join('–') + (t.notify ? ' · Reminder on' : '');
   if (t.seriesId) { const rep = document.createElement('span'); rep.className = 'rep'; rep.textContent = ' · ↻ Repeats'; meta.appendChild(rep); }
+  const extras = extrasText(t);
+  if (extras) { const ex = document.createElement('span'); ex.className = 'extra'; ex.textContent = extras; meta.appendChild(ex); }
   if (pinned) { const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = pinned === 'early' ? 'before 7am' : 'after 11pm'; meta.appendChild(tag); }
   info.append(title, meta);
   const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = CAT_COLOURS[t.category] || '#9FB3CF';
@@ -253,7 +283,7 @@ function anytimeChip(t) {
   tick.append(ring);
   tick.addEventListener('click', () => setDone(user.uid, t.id, !t.done));
   const open = document.createElement('button'); open.className = 'chip-open';
-  open.textContent = (t.seriesId ? '↻ ' : '') + t.title;
+  open.textContent = (t.seriesId ? '↻ ' : '') + t.title + extrasText(t, { withPlace: false }).replace(/ · /g, ' ');
   open.setAttribute('aria-label', `Edit: ${t.title}`);
   open.addEventListener('click', () => openSheet(t));
   chip.append(tick, open);
@@ -591,6 +621,7 @@ function openSheet(task = null) {
       title: task.title, date: task.date, anytime: !!task.anytime || !task.start,
       start: task.start || nextHalfHour(), len, end: task.end || '',
       category: task.category || 'work', notify: !!task.notify, before: String(task.notifyBefore ?? 10),
+      location: task.location || '', notes: task.notes || '', checked: [...(task.checked || [])],
       ...repeatFormFrom(task.seriesId ? seriesById[task.seriesId] : null, task.date)
     };
   } else {
@@ -599,6 +630,7 @@ function openSheet(task = null) {
       title: '', date, anytime: false,
       start: date === today ? nextHalfHour() : '09:00', len: '60', end: '',
       category: 'work', notify: false, before: '10',
+      location: '', notes: '', checked: [],
       ...repeatFormFrom(null, date)
     };
   }
@@ -612,6 +644,8 @@ function openSheet(task = null) {
   $('fAnytime').checked = form.anytime;
   $('fNotify').checked = form.notify;
   $('fDate').hidden = true;
+  $('fLocation').value = form.location;
+  $('fNotes').value = form.notes;
   $('fEndDate').hidden = form.endMode !== 'date';
   $('fEndDate').value = form.endDate;
   // A copy whose repeat rule hasn't loaded yet (e.g. first open offline) can only be edited on its own
@@ -619,6 +653,8 @@ function openSheet(task = null) {
   paintSheet();
   sheet.showModal();
   if (!task) $('fTitle').focus();
+  // Opening a task with a checklist (e.g. groceries) jumps straight to the list
+  else if (checklistItems(form.notes).length) requestAnimationFrame(() => $('checklist').scrollIntoView({ block: 'center' }));
 }
 
 function setPressed(containerId, attr, value) {
@@ -639,6 +675,7 @@ function paintSheet() {
   $('endField').hidden = form.len !== 'custom';
   setPressed('catChips', 'cat', form.category);
   if (!$('repeatGroup').hidden) paintRepeat();
+  paintExtras();
   setPressed('beforeChips', 'before', form.before);
   $('beforeChips').classList.toggle('off', !form.notify);
 
@@ -664,6 +701,43 @@ function paintSheet() {
     }
   }
 }
+
+// Location button and the live checklist under the notes box
+function paintExtras() {
+  const place = form.location.trim();
+  $('mapsBtn').hidden = !place;
+  if (place) $('mapsBtn').href = mapsUrl(place);
+
+  const lines = noteLines(form.notes);
+  const hasItems = lines.some((l) => l.item);
+  $('checklist').hidden = !hasItems;
+  if (!hasItems) { $('checklist').replaceChildren(); return; }
+  $('checklist').replaceChildren(...lines.filter((l) => l.item || l.text.trim()).map((l) => {
+    const li = document.createElement('li');
+    if (!l.item) { li.className = 'note-line'; li.textContent = l.text; return li; }
+    const b = document.createElement('button');
+    b.type = 'button';
+    const on = form.checked.includes(l.text);
+    b.setAttribute('aria-pressed', String(on));
+    b.innerHTML = '<span class="box">' + (on ? ICON_TICK : '') + '</span>';
+    const text = document.createElement('span'); text.className = 'item-text'; text.textContent = l.text;
+    b.appendChild(text);
+    b.addEventListener('click', () => {
+      form.checked = on ? form.checked.filter((x) => x !== l.text) : [...form.checked, l.text];
+      // On a saved task, ticks save at once, so they stick even if you close without saving
+      if (editing) {
+        const keep = form.checked.filter((x) => checklistItems(editing.notes).includes(x));
+        editing.checked = keep;
+        setChecked(user.uid, editing.id, keep).catch((err) => console.warn('Tick not saved:', err));
+      }
+      paintExtras();
+    });
+    li.appendChild(b);
+    return li;
+  }));
+}
+$('fLocation').addEventListener('input', () => { form.location = $('fLocation').value; paintExtras(); });
+$('fNotes').addEventListener('input', () => { form.notes = $('fNotes').value; paintExtras(); });
 
 // Chip taps
 $('dateChips').addEventListener('click', (e) => {
@@ -724,10 +798,13 @@ $('taskForm').addEventListener('submit', async (e) => {
   else if (endDate && endDate < form.date) problem = 'The repeat end date must be on or after the task date.';
   if (problem) { $('formError').textContent = problem; $('formError').hidden = false; return; }
 
+  const items = checklistItems(form.notes);
   const task = {
     title: form.title, date: form.date, category: form.category,
     anytime: form.anytime, start: form.start, end,
-    notify: form.notify, notifyBefore: form.before
+    notify: form.notify, notifyBefore: form.before,
+    location: form.location, notes: form.notes,
+    checked: form.checked.filter((x) => items.includes(x)) // forget ticks for items you removed
   };
   const fail = (err) => alert(`Couldn't save (${err.code || err.message}).`);
   const series = editing && editing.seriesId ? seriesById[editing.seriesId] : null;
@@ -737,17 +814,17 @@ $('taskForm').addEventListener('submit', async (e) => {
   } else if (!series) {
     // A one-off task (or a copy whose rule isn't loaded): setting Repeat turns it into a series
     if (rule && !editing.seriesId) createSeries(user.uid, task, rule, endDate, { deleteIds: [editing.id] }).catch(fail);
-    else updateTask(user.uid, editing, task).catch(fail);
+    else updateTask(user.uid, editing, task, { checked: task.checked }).catch(fail);
   } else if (!rule) {
     // Repeat switched to Never: this day becomes a normal task and the repeats after it stop
     const later = copiesFrom(series.id, plusDay(editing.date)).filter((id) => id !== editing.id);
     stopSeries(user.uid, series, plusDay(editing.date), later).catch(fail);
-    updateTask(user.uid, editing, task, { seriesId: null }).catch(fail);
+    updateTask(user.uid, editing, task, { seriesId: null, checked: task.checked }).catch(fail);
   } else {
     const ruleChanged = !sameRule(rule, series.rule) || (endDate || null) !== (series.endDate || null);
     const scope = ruleChanged ? 'future' : await askScope('edit');
     if (!scope) return; // cancelled: keep the sheet open
-    if (scope === 'one') updateTask(user.uid, editing, task).catch(fail);
+    if (scope === 'one') updateTask(user.uid, editing, task, { checked: task.checked }).catch(fail);
     else createSeries(user.uid, task, rule, endDate, { replace: { series, fromIso: editing.date }, deleteIds: copiesFrom(series.id, editing.date) }).catch(fail);
   }
   sheet.close(); // already saved on this device; it syncs in the background

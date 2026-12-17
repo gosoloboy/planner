@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap">
 
   <!-- When releasing a new version, change ?v= here, in app.js (firebase import) and in sw.js -->
-  <link rel="stylesheet" href="style.css?v=0.8.0">
+  <link rel="stylesheet" href="style.css?v=0.9.0">
 </head>
 <body>
   <main class="app">
@@ -213,6 +213,25 @@
           </div>
         </div>
 
+        <div class="group">
+          <div class="group-label">Location</div>
+          <div class="loc-row">
+            <label class="sr-only" for="fLocation">Location</label>
+            <input id="fLocation" class="text-in" maxlength="300" placeholder="e.g. Tiong Bahru Market" autocomplete="off">
+            <a id="mapsBtn" class="maps-btn" target="_blank" rel="noopener" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.3-7-11a7 7 0 0 1 14 0c0 4.7-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+              Open in Maps
+            </a>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-label">Notes</div>
+          <label class="sr-only" for="fNotes">Notes</label>
+          <textarea id="fNotes" class="notes-in" rows="4" maxlength="5000" placeholder="Anything to remember. Start a line with - to make a checklist item."></textarea>
+          <ul id="checklist" class="checklist" aria-label="Checklist" hidden></ul>
+        </div>
+
         <div class="group" id="remindGroup">
           <div class="switch-row">
             <span class="bell-label">
@@ -263,6 +282,6 @@
     </footer>
   </main>
 
-  <script type="module" src="app.js?v=0.8.0"></script>
+  <script type="module" src="app.js?v=0.9.0"></script>
 </body>
 </html>
